@@ -36,9 +36,7 @@ function NavItemsComponent() {
           localStorage.getItem("cart") || "[]"
         );
 
-        setCartCount(
-          Array.isArray(cart) ? cart.length : 0
-        );
+        setCartCount(Array.isArray(cart) ? cart.length : 0);
       } catch (error) {
         console.error("Unable to read cart:", error);
         setCartCount(0);
@@ -48,7 +46,6 @@ function NavItemsComponent() {
     updateCartCount();
 
     window.addEventListener("storage", updateCartCount);
-
     window.addEventListener("cartUpdated", updateCartCount);
 
     return () => {
@@ -57,9 +54,7 @@ function NavItemsComponent() {
     };
   }, []);
 
-  const closeMenu = () => {
-    setMenuOpen(false);
-  };
+  const closeMenu = () => setMenuOpen(false);
 
   return (
     <nav className="w-full">
@@ -104,10 +99,7 @@ function NavItemsComponent() {
               to="/cart"
               className={`${navItemClass} flex items-center gap-2`}
             >
-              <span style={{ fontSize: "15px" }}>
-                🛒
-              </span>
-
+              <span style={{ fontSize: "15px" }}>🛒</span>
               <span>Cart</span>
 
               {cartCount > 0 && (
@@ -140,7 +132,7 @@ function NavItemsComponent() {
         {/* MOBILE HEADER */}
         <div className="flex items-center justify-between">
 
-          {/* HAMBURGER MENU */}
+          {/* HAMBURGER */}
           <button
             type="button"
             onClick={() => setMenuOpen((previous) => !previous)}
@@ -195,14 +187,13 @@ function NavItemsComponent() {
 
         </div>
 
-        {/* MOBILE MENU ITEMS */}
+        {/* MOBILE MENU */}
         {menuOpen && (
           <div
             id="mobile-navigation-menu"
             className="mt-6 flex flex-col gap-5 border-t border-neutral-200 py-6"
           >
 
-            {/* HOME */}
             <Link
               to="/"
               className={navItemClass}
@@ -211,7 +202,6 @@ function NavItemsComponent() {
               Home
             </Link>
 
-            {/* SHOP */}
             <Link
               to="/shop"
               className={navItemClass}
@@ -257,7 +247,6 @@ function NavItemsComponent() {
 
             </div>
 
-            {/* FAQ */}
             <Link
               to="/faq"
               className={navItemClass}
