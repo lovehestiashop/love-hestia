@@ -24,50 +24,73 @@ const router = createBrowserRouter([
     path: "/",
     element: <RootLayout />,
     children: [
+
+      // HOME
       {
         path: "/",
         element: <HomePage />,
       },
+
+      // SHOP
       {
         path: "/shop",
         element: <ShopPage />,
       },
+
+      // PRODUCT COLLECTIONS AND OCCASION FILTERS
       {
         path: "/shop/:id",
         element: <ProductsPage />,
       },
+
+      // PRODUCT DETAILS
       {
         path: "/product/:id",
         element: <ProductDetailPage />,
       },
+
+      // CUSTOMER ORDERS
       {
         path: "/order",
         element: <OrderPage />,
       },
+
+      // SHOPPING CART
       {
         path: "/cart",
         element: <CartPage />,
       },
+
+      // CUSTOM ARRANGEMENTS
       {
         path: "/customize",
         element: <CustomizePage />,
       },
+
+      // BRIDAL BOUQUETS
       {
         path: "/bridal-bouquet",
         element: <BridalBouquetPage />,
       },
+
+      // FLOWER WORKSHOP
       {
         path: "/workshop",
         element: <WorkshopPage />,
       },
+
+      // WEDDINGS AND EVENTS
       {
         path: "/weddings-events",
         element: <WeddingsEventsPage />,
       },
+
+      // FAQ
       {
-        path: "/FAQ",
+        path: "/faq",
         element: <FaqPage />,
       },
+
     ],
   },
 ]);
