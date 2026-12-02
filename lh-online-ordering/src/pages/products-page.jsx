@@ -1,6 +1,11 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import {
+  useParams,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
+
 import HeaderComponent from "../components/header";
 import FooterComponent from "../components/footer";
 import { productService } from "../services/product-service";
@@ -14,7 +19,7 @@ const PRODUCT_TYPE_MAP = {
 
 const STORAGE_KEY = "all_products";
 
-// The four occasions configured in WordPress.
+// OCCASIONS CONFIGURED IN WORDPRESS.
 const OCCASION_CONFIG = [
   {
     name: "Birthday",
@@ -34,7 +39,7 @@ const OCCASION_CONFIG = [
   },
 ];
 
-// Get occasion IDs assigned to a product.
+// GET OCCASION IDS ASSIGNED TO A PRODUCT.
 function getProductOccasionIds(product) {
   const assigned =
     product?.occasions ??
@@ -60,6 +65,9 @@ function ProductsPage() {
   const navigate = useNavigate();
   const { id } = useParams();
 
+  // READ AND UPDATE URL QUERY PARAMETERS.
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const productTypeId = Number(id);
 
   const [products, setProducts] = useState([]);
@@ -69,7 +77,10 @@ function ProductsPage() {
   const [sortOrder, setSortOrder] = useState("high-to-low");
   const [selectedOccasion, setSelectedOccasion] = useState("");
 
-  // Retrieve products and occasions from WordPress.
+  // --------------------------------------------------
+  // LOAD PRODUCTS AND OCCASIONS FROM WORDPRESS.
+  // --------------------------------------------------
+
   useEffect(() => {
     let isActive = true;
 
@@ -84,7 +95,7 @@ function ProductsPage() {
       const productsResult = results[0];
       const occasionsResult = results[1];
 
-      // Load products.
+      // LOAD PRODUCTS.
       if (productsResult.status === "fulfilled") {
         const data = Array.isArray(productsResult.value)
           ? productsResult.value
@@ -103,6 +114,7 @@ function ProductsPage() {
             err
           );
         }
+
       } else {
         console.error(
           "Failed to load products:",
@@ -110,13 +122,14 @@ function ProductsPage() {
         );
       }
 
-      // Load occasions.
+      // LOAD OCCASIONS.
       if (occasionsResult.status === "fulfilled") {
         setOccasions(
           Array.isArray(occasionsResult.value)
             ? occasionsResult.value
             : []
         );
+
       } else {
         console.error(
           "Failed to load occasions:",
@@ -134,13 +147,16 @@ function ProductsPage() {
     };
   }, []);
 
-  // Match the four preferred occasions with WordPress term IDs.
+  // --------------------------------------------------
+  // MATCH OCCASIONS WITH WORDPRESS TERM IDS.
+  // --------------------------------------------------
+
   const occasionOptions = useMemo(() => {
     return OCCASION_CONFIG
       .map((config) => {
         const matchingTerm = occasions.find(
           (term) =>
-            String(term.slug).toLowerCase() === config.slug
+            String(term.slug || "").toLowerCase() === config.slug
         );
 
         if (!matchingTerm) {
@@ -156,18 +172,86 @@ function ProductsPage() {
       .filter(Boolean);
   }, [occasions]);
 
-  // Find the selected occasion name for the page heading.
+  // --------------------------------------------------
+  // AUTOMATICALLY SELECT OCCASION FROM NAVIGATION URL.
+  // --------------------------------------------------
+
+  useEffect(() => {
+    const requestedSlug = searchParams.get("occasion");
+
+    // No occasion in URL: show all occasions.
+    if (!requestedSlug) {
+      setSelectedOccasion("");
+      return;
+    }
+
+    // Wait until WordPress occasions have loaded.
+    if (loading) {
+      return;
+    }
+
+    const matchingOccasion = occasionOptions.find(
+      (occasion) => occasion.slug === requestedSlug
+    );
+
+    if (matchingOccasion) {
+      setSelectedOccasion(String(matchingOccasion.id));
+    } else {
+      console.warn(
+        "The requested occasion was not found in WordPress:",
+        requestedSlug,
+        occasionOptions
+      );
+
+      setSelectedOccasion("");
+    }
+  }, [searchParams, occasionOptions, loading]);
+
+  // --------------------------------------------------
+  // FIND SELECTED OCCASION NAME.
+  // --------------------------------------------------
+
   const selectedOccasionName = occasionOptions.find(
     (occasion) =>
       String(occasion.id) === String(selectedOccasion)
   )?.name;
 
-  // Change the heading when an occasion is selected.
+  // CHANGE HEADING WHEN AN OCCASION IS SELECTED.
   const pageTitle = selectedOccasionName
     ? `Arrangements for ${selectedOccasionName}`
     : PRODUCT_TYPE_MAP[productTypeId] || "Products";
 
+  // --------------------------------------------------
+  // HANDLE MANUAL OCCASION FILTER CHANGES.
+  // KEEP THE URL IN SYNC WITH THE DROPDOWN.
+  // --------------------------------------------------
+
+  const handleOccasionChange = (event) => {
+    const value = event.target.value;
+
+    setSelectedOccasion(value);
+
+    const matchingOccasion = occasionOptions.find(
+      (occasion) => String(occasion.id) === value
+    );
+
+    const nextParams = new URLSearchParams(searchParams);
+
+    if (matchingOccasion) {
+      nextParams.set("occasion", matchingOccasion.slug);
+    } else {
+      nextParams.delete("occasion");
+    }
+
+    setSearchParams(nextParams, {
+      replace: true,
+    });
+  };
+
+  // --------------------------------------------------
   // FILTER PRODUCTS BY COLLECTION OR GLOBAL OCCASION.
+  // --------------------------------------------------
+
   const filteredProducts = useMemo(() => {
     const selectedOccasionId = selectedOccasion
       ? Number(selectedOccasion)
@@ -175,10 +259,9 @@ function ProductsPage() {
 
     return products
       .filter((item) => {
-        // When an occasion is selected, include matching
-        // products from ALL collections:
-        // Flower Bouquets, Vase Arrangements and Flower Domes.
 
+        // WHEN AN OCCASION IS SELECTED:
+        // Show matching products across ALL collections.
         if (selectedOccasionId !== null) {
           const assignedOccasionIds =
             getProductOccasionIds(item);
@@ -188,27 +271,28 @@ function ProductsPage() {
           );
         }
 
-        // When All Occasions is selected, show only products
-        // belonging to the current collection.
+        // WHEN ALL OCCASIONS IS SELECTED:
+        // Show products belonging to the current collection.
         return (
           item["product-type"]?.includes(productTypeId) ??
           false
         );
       })
       .sort((a, b) => {
-        // Check product availability.
+
+        // CHECK PRODUCT AVAILABILITY.
         const stockA = Number(a.acf?.stock ?? 0);
         const stockB = Number(b.acf?.stock ?? 0);
 
         const availableA = stockA > 0;
         const availableB = stockB > 0;
 
-        // Available products always appear first.
+        // AVAILABLE PRODUCTS ALWAYS APPEAR FIRST.
         if (availableA !== availableB) {
           return availableA ? -1 : 1;
         }
 
-        // Sort by price within each availability group.
+        // SORT BY PRICE.
         const priceA = Number(
           a.acf?.price ??
           a.meta?.price ??
@@ -227,6 +311,7 @@ function ProductsPage() {
           ? priceA - priceB
           : priceB - priceA;
       });
+
   }, [
     products,
     productTypeId,
@@ -234,16 +319,25 @@ function ProductsPage() {
     sortOrder,
   ]);
 
+  // --------------------------------------------------
+  // LOADING DISPLAY.
+  // --------------------------------------------------
+
   if (loading) {
     return (
-      <p className="py-24 text-center text-lg md:text-xl text-neutral-600">
+      <p className="py-24 text-center text-lg text-neutral-600 md:text-xl">
         Loading products...
       </p>
     );
   }
 
+  // --------------------------------------------------
+  // PAGE DISPLAY.
+  // --------------------------------------------------
+
   return (
     <div className="bg-[#faf9f7]">
+
       <HeaderComponent />
 
       <section className="py-20 md:py-24">
@@ -254,10 +348,10 @@ function ProductsPage() {
             mb-8
             text-center
             text-[36px]
-            md:text-[72px]
             font-light
-            text-neutral-700
             leading-none
+            text-neutral-700
+            md:text-[72px]
           "
           style={{
             fontFamily: "'Cormorant Garamond', serif",
@@ -299,12 +393,11 @@ function ProductsPage() {
 
             <select
               value={selectedOccasion}
-              onChange={(e) =>
-                setSelectedOccasion(e.target.value)
-              }
+              onChange={handleOccasionChange}
               className="
                 w-full
                 min-w-[240px]
+                cursor-pointer
                 border
                 border-neutral-300
                 bg-white
@@ -312,7 +405,6 @@ function ProductsPage() {
                 py-2
                 text-sm
                 text-neutral-700
-                cursor-pointer
                 focus:outline-none
                 focus:ring-1
                 focus:ring-neutral-500
@@ -352,12 +444,11 @@ function ProductsPage() {
 
             <select
               value={sortOrder}
-              onChange={(e) =>
-                setSortOrder(e.target.value)
-              }
+              onChange={(e) => setSortOrder(e.target.value)}
               className="
                 w-full
                 max-w-[190px]
+                cursor-pointer
                 border
                 border-neutral-300
                 bg-white
@@ -365,7 +456,6 @@ function ProductsPage() {
                 py-2
                 text-sm
                 text-neutral-700
-                cursor-pointer
                 focus:outline-none
                 focus:ring-1
                 focus:ring-neutral-500
@@ -380,6 +470,7 @@ function ProductsPage() {
               </option>
             </select>
           </label>
+
         </div>
 
         {/* PRODUCT GRID */}
@@ -393,8 +484,8 @@ function ProductsPage() {
           <div
             className="
               mx-auto
-              max-w-7xl
               grid
+              max-w-7xl
               grid-cols-2
               gap-x-6
               gap-y-12
@@ -429,8 +520,8 @@ function ProductsPage() {
                     className="
                       relative
                       aspect-[3/4]
-                      overflow-hidden
                       cursor-pointer
+                      overflow-hidden
                     "
                     onClick={() =>
                       navigate(`/product/${item.id}`, {
@@ -459,11 +550,11 @@ function ProductsPage() {
                     {!isAvailable && (
                       <div
                         className="
+                          pointer-events-none
                           absolute
                           bottom-2
                           left-2
                           z-10
-                          pointer-events-none
                         "
                       >
                         <span
@@ -483,21 +574,22 @@ function ProductsPage() {
                         </span>
                       </div>
                     )}
+
                   </div>
 
                   {/* PRODUCT NAME AND PRICE */}
                   <div className="mt-5 text-center">
+
                     <h3
                       className="
                         text-[20px]
-                        md:text-[28px]
                         font-semibold
-                        text-neutral-700
                         leading-tight
+                        text-neutral-700
+                        md:text-[28px]
                       "
                       style={{
-                        fontFamily:
-                          "'Cormorant Garamond', serif",
+                        fontFamily: "'Cormorant Garamond', serif",
                       }}
                     >
                       {item.title?.rendered || "Product"}
@@ -507,9 +599,9 @@ function ProductsPage() {
                       className="
                         mt-2
                         text-[16px]
-                        md:text-[18px]
-                        text-neutral-600
                         tracking-wide
+                        text-neutral-600
+                        md:text-[18px]
                       "
                     >
                       ₱
@@ -518,7 +610,9 @@ function ProductsPage() {
                         maximumFractionDigits: 2,
                       })}
                     </p>
+
                   </div>
+
                 </div>
               );
             })}
@@ -528,6 +622,7 @@ function ProductsPage() {
       </section>
 
       <FooterComponent />
+
     </div>
   );
 }
